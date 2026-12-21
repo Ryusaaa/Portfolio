@@ -6,6 +6,7 @@ export interface Project {
   tags: string[];
   description: string;
   aestheticImage?: string;
+  galleryAspect?: "video" | "portrait";
   detailImages?: string[];
   githubFrontend?: string;
   githubBackend?: string;
@@ -41,6 +42,49 @@ export const projects: Project[] = [
     ],
     githubFrontend: "https://github.com/Ryusaaa/smart-ai-refrigerator-frontend",
     githubBackend: "https://github.com/Ryusaaa/smart-ai-refrigerator-backend",
+  },
+  {
+    slug: "ieum",
+    title: "IEUM (이음)",
+    role: "Full-Stack Mobile & Backend Developer",
+    year: "2026",
+    tags: [
+      "Flutter",
+      "Dart",
+      "Riverpod",
+      "GoRouter",
+      "flutter_scene 3D",
+      "Go",
+      "chi",
+      "PostgreSQL",
+      "pgx",
+      "Docker",
+      "SSE",
+      "SM-2 SRS",
+      "TTS / STT (ko-KR)",
+      "JWT & Argon2id",
+    ],
+    description: `Ieum (이음) is a personal, offline-first Korean language learning and TOPIK preparation mobile application built around a Voxel Living Diorama visual identity. I designed and engineered it end-to-end as a focused alternative to generic language apps—uniting a 60-entry Hangul stroke-writing studio and reinforcement drills, core Korean grammar modules, an offline-first SM-2 spaced repetition flashcard system with idempotent sync, an offline study book library, and distraction-free TOPIK I/II (PBT & iBT) exam simulations across Reading, Listening, and Writing. The app also features a real-time AI Tutor streamed over Server-Sent Events (SSE) with a configurable teaching sandbox, Korean voice-over TTS and speech-to-text pronunciation checks, social study feeds, trilingual UI (ID/EN/KO), Light/Dark themes, and a real-time 3D interactive voxel room rendered with flutter_scene and Flutter GPU. On the backend, I built a Go (chi/v5) REST and SSE API backed by PostgreSQL (pgx/v5) with embedded Goose migrations, Argon2id password hashing, and rotating JWT refresh tokens.`,
+    aestheticImage: "/Image/IEUM-AESTHETIC.png",
+    galleryAspect: "portrait",
+    detailImages: [
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-00-41-501_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-00-49-516_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-00-53-176_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-00-58-705_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-01-02-777_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-01-06-407_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-01-09-208_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-01-16-618_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-01-19-827_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-01-25-417_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-01-31-182_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-01-42-911_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-01-52-641_com.ieum.ieum_app.jpg.jpeg",
+      "/Image/detail-ieum/Screenshot_2026-12-21-15-02-06-875_com.ieum.ieum_app.jpg.jpeg",
+    ],
+    githubFrontend: "https://github.com/Ryusaaa/ieum",
+    githubBackend: "https://github.com/Ryusaaa/ieum-backend",
   },
   {
     slug: "accounting-system",

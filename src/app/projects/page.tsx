@@ -10,7 +10,7 @@ import { PixelCorners } from "@/components/ui/pixel-details";
 import { CoverPlate } from "@/components/cover-plate";
 import { AsciiRule } from "@/components/effects/ascii-ornaments";
 
-type CategoryFilter = "all" | "web" | "game";
+type CategoryFilter = "all" | "web" | "mobile" | "game";
 
 export default function ProjectsPage() {
   const [filter, setFilter] = useState<CategoryFilter>("all");
@@ -24,6 +24,11 @@ export default function ProjectsPage() {
         count: PROJECTS_DATA.filter((p) => p.type === "Web Development").length,
       },
       {
+        id: "mobile",
+        label: "Mobile App",
+        count: PROJECTS_DATA.filter((p) => p.type === "Mobile App").length,
+      },
+      {
         id: "game",
         label: "Game Dev",
         count: PROJECTS_DATA.filter((p) => p.type === "Game Development").length,
@@ -34,6 +39,7 @@ export default function ProjectsPage() {
 
   const filtered = useMemo(() => {
     if (filter === "web") return PROJECTS_DATA.filter((p) => p.type === "Web Development");
+    if (filter === "mobile") return PROJECTS_DATA.filter((p) => p.type === "Mobile App");
     if (filter === "game") return PROJECTS_DATA.filter((p) => p.type === "Game Development");
     return PROJECTS_DATA;
   }, [filter]);
@@ -53,8 +59,8 @@ export default function ProjectsPage() {
             Project <span className="text-midnight-500">Catalogue</span>
           </h1>
           <p className="text-archive-muted text-base md:text-lg max-w-2xl font-sans leading-relaxed mb-8">
-            Documented web platforms, backend systems, and multiplayer experiments built across
-            training, competition, and professional placements.
+            Documented web platforms, backend systems, mobile apps, and multiplayer experiments built across
+            personal projects, training, and professional placements.
           </p>
 
           <ArchiveTabs

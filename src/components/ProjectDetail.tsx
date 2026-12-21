@@ -44,6 +44,7 @@ const badgeVariants = {
 /* ── Lightbox ────────────────────────────────────────── */
 interface LightboxProps {
   images: string[];
+  aspect?: "video" | "portrait";
   activeIndex: number | null;
   onClose: () => void;
   onPrev: () => void;
@@ -51,7 +52,8 @@ interface LightboxProps {
   onSelect: (i: number) => void;
 }
 
-function Lightbox({ images, activeIndex, onClose, onPrev, onNext, onSelect }: LightboxProps) {
+function Lightbox({ images, aspect = "video", activeIndex, onClose, onPrev, onNext, onSelect }: LightboxProps) {
+  const isPortrait = aspect === "portrait";
   const dialogRef = useRef<HTMLDivElement>(null);
   const open = activeIndex !== null;
 
@@ -143,7 +145,11 @@ function Lightbox({ images, activeIndex, onClose, onPrev, onNext, onSelect }: Li
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25, ease: EASE }}
-            className="relative w-[90vw] max-w-5xl aspect-video border border-midnight-700 bg-midnight-900"
+            className={
+              isPortrait
+                ? "relative h-[76vh] max-h-[820px] max-w-[82vw] aspect-[9/19] border border-midnight-700 bg-midnight-900"
+                : "relative w-[90vw] max-w-5xl aspect-video border border-midnight-700 bg-midnight-900"
+            }
             onClick={(e) => e.stopPropagation()}
           >
             <Image
@@ -151,7 +157,7 @@ function Lightbox({ images, activeIndex, onClose, onPrev, onNext, onSelect }: Li
               alt={`Frame ${activeIndex + 1}`}
               fill
               className="object-contain"
-              sizes="(min-width: 1024px) 1024px, 90vw"
+              sizes={isPortrait ? "(min-width: 768px) 420px, 82vw" : "(min-width: 1024px) 1024px, 90vw"}
               priority
             />
             <div className="absolute bottom-0 left-0 right-0 px-4 py-2 flex items-center justify-between">
@@ -178,11 +184,13 @@ function Lightbox({ images, activeIndex, onClose, onPrev, onNext, onSelect }: Li
                 onClick={() => onSelect(i)}
                 aria-label={`Go to frame ${i + 1}`}
                 aria-current={i === activeIndex}
-                className={`cursor-target relative flex-shrink-0 w-14 h-9 border bg-midnight-900 overflow-hidden transition-opacity duration-200 focus-visible:outline-2 focus-visible:outline-midnight-500 ${
+                className={`cursor-target relative flex-shrink-0 ${
+                  isPortrait ? "w-8 h-14" : "w-14 h-9"
+                } border bg-midnight-900 overflow-hidden transition-opacity duration-200 focus-visible:outline-2 focus-visible:outline-midnight-500 ${
                   i === activeIndex ? "border-midnight-500 opacity-100" : "border-midnight-700 opacity-40 hover:opacity-70"
                 }`}
               >
-                <Image src={src} alt="" fill className="object-cover" sizes="56px" />
+                <Image src={src} alt="" fill className="object-cover" sizes={isPortrait ? "32px" : "56px"} />
               </button>
             ))}
           </div>
@@ -484,13 +492,26 @@ function LinksSection({ project }: { project: Project }) {
   );
 }
 
-function GalleryFrame({ src, i, onOpen }: { src: string; i: number; onOpen: (i: number, el: HTMLButtonElement) => void }) {
+function GalleryFrame({
+  src,
+  i,
+  aspect = "video",
+  onOpen,
+}: {
+  src: string;
+  i: number;
+  aspect?: "video" | "portrait";
+  onOpen: (i: number, el: HTMLButtonElement) => void;
+}) {
   const [loaded, setLoaded] = useState(false);
+  const isPortrait = aspect === "portrait";
   return (
     <button
       onClick={(e) => onOpen(i, e.currentTarget)}
       aria-label={`Open frame ${i + 1} in full view`}
-      className="cursor-target relative flex-shrink-0 w-[280px] md:w-[400px] aspect-video overflow-hidden border border-midnight-700 bg-midnight-900 group cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-midnight-500"
+      className={`cursor-target relative flex-shrink-0 ${
+        isPortrait ? "w-[170px] md:w-[210px] aspect-[9/19]" : "w-[280px] md:w-[400px] aspect-video"
+      } overflow-hidden border border-midnight-700 bg-midnight-900 group cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-midnight-500`}
     >
       {!loaded && (
         <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] tracking-[0.3em] text-midnight-700">
@@ -501,7 +522,7 @@ function GalleryFrame({ src, i, onOpen }: { src: string; i: number; onOpen: (i: 
         src={src}
         alt={`Screenshot ${i + 1}`}
         fill
-        sizes="(min-width: 768px) 400px, 280px"
+        sizes={isPortrait ? "(min-width: 768px) 210px, 170px" : "(min-width: 768px) 400px, 280px"}
         onLoad={() => setLoaded(true)}
         className={`object-cover transition-[opacity,transform] duration-[250ms] group-hover:scale-[1.03] ${loaded ? "opacity-100" : "opacity-0"}`}
       />
@@ -512,7 +533,7 @@ function GalleryFrame({ src, i, onOpen }: { src: string; i: number; onOpen: (i: 
   );
 }
 
-function GallerySection({ images }: { images: string[] }) {
+function GallerySection({ images, aspect = "video" }: { images: string[]; aspect?: "video" | "portrait" }) {
   const ref = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLButtonElement | null>(null);
   const inView = useInView(ref, { once: true, margin: "-60px" });
@@ -532,7 +553,7 @@ function GallerySection({ images }: { images: string[] }) {
 
   return (
     <>
-      <Lightbox images={images} activeIndex={active} onClose={close} onPrev={prev} onNext={next} onSelect={setActive} />
+      <Lightbox images={images} aspect={aspect} activeIndex={active} onClose={close} onPrev={prev} onNext={next} onSelect={setActive} />
       <section className="border-b border-midnight-700">
         <div className="container mx-auto px-6 md:px-12 py-16 md:py-24">
           <div className="flex items-center gap-4 mb-8">
@@ -548,7 +569,7 @@ function GallerySection({ images }: { images: string[] }) {
             className="gallery-scroll flex gap-4 pb-4"
           >
             {images.map((src, i) => (
-              <GalleryFrame key={src} src={src} i={i} onOpen={open} />
+              <GalleryFrame key={src} src={src} i={i} aspect={aspect} onOpen={open} />
             ))}
           </motion.div>
           <p className="mt-4 font-mono text-[9px] uppercase tracking-[0.2em] text-midnight-300">Click any frame to expand</p>
@@ -612,7 +633,9 @@ export function ProjectDetail({ project, index, next }: ProjectDetailProps) {
       <ConceptSection project={project} />
       <TechStackSection project={project} />
       <LinksSection project={project} />
-      {project.detailImages && project.detailImages.length > 0 && <GallerySection images={project.detailImages} />}
+      {project.detailImages && project.detailImages.length > 0 && (
+        <GallerySection images={project.detailImages} aspect={project.galleryAspect ?? "video"} />
+      )}
       <NextProject next={next} />
     </motion.article>
   );

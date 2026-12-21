@@ -11,7 +11,7 @@ const ARCHIVE_MODULES = [
   {
     code: "01",
     title: "Projects",
-    summary: `${PROJECTS_DATA.length} backend, web & game projects.`,
+    summary: `${PROJECTS_DATA.length} backend, web, mobile & game projects.`,
     href: "/projects",
     cta: "Browse →",
   },

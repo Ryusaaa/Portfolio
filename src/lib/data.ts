@@ -74,6 +74,16 @@ export const PROJECTS_DATA: ProjectItem[] = [
     type: "Web Development"
   },
   {
+    id: "ieum",
+    slug: "ieum",
+    title: "Ieum (이음)",
+    description: "Offline-first Korean language learning and TOPIK preparation mobile app styled as a Voxel Living Diorama. Combines Hangul stroke practice, grammar drills, SM-2 SRS flashcards, TOPIK I/II exam simulations, a real-time SSE AI Tutor, and an interactive 3D voxel room powered by Flutter and a Go/PostgreSQL backend.",
+    image: "/Image/IEUM-AESTHETIC.png",
+    tags: ["Flutter", "Go", "PostgreSQL", "Riverpod", "SSE AI Tutor", "Offline-First SRS"],
+    year: "2026",
+    type: "Mobile App",
+  },
+  {
     id: "sod",
     slug: "certificate-generator",
     title: "SOD (Sertifikat Online Diantara)",

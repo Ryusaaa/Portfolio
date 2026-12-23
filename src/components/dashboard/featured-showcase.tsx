@@ -18,8 +18,12 @@ import { CoverPlate } from "../cover-plate";
  * - PixelFX: PixelFxReveal (patch-gg/pixelfx pixel-dissolve)
  */
 export function FeaturedShowcase() {
-  const featured = PROJECTS_DATA[0];
-  const secondary = PROJECTS_DATA.slice(1, 4);
+  const featured = PROJECTS_DATA.find((p) => p.slug === "ieum") ?? PROJECTS_DATA[0];
+  const featuredIdx = Math.max(
+    0,
+    PROJECTS_DATA.findIndex((p) => p.slug === featured?.slug)
+  );
+  const secondary = PROJECTS_DATA.filter((p) => p.slug !== featured?.slug).slice(0, 3);
 
   return (
     <section aria-labelledby="featured-heading" className="container mx-auto px-6 py-20 md:py-28">
@@ -81,7 +85,7 @@ export function FeaturedShowcase() {
                     />
                   </>
                 ) : (
-                  <CoverPlate title={featured.title} index={0} />
+                  <CoverPlate title={featured.title} index={featuredIdx} />
                 )}
               </div>
             </div>
@@ -90,7 +94,7 @@ export function FeaturedShowcase() {
               <div>
                 <div className="flex items-center gap-3 mb-3">
                   <span className="font-pixel text-[8px] text-archive-paper bg-midnight-500/30 border border-midnight-500 px-2 py-1">
-                    P01
+                    PINNED · P{String(featuredIdx + 1).padStart(2, "0")}
                   </span>
                   <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-midnight-300">
                     {featured.type} · {featured.year}
@@ -135,7 +139,10 @@ export function FeaturedShowcase() {
 
       {/* Secondary 3-column Archive Grid with PixelFX hover/inView */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {secondary.map((project, idx) => (
+        {secondary.map((project, idx) => {
+          const globalIdx = PROJECTS_DATA.findIndex((p) => p.slug === project.slug);
+          const displayIdx = globalIdx >= 0 ? globalIdx : idx;
+          return (
           <article
             key={project.id}
             className="group border border-midnight-700 bg-midnight-900/40 hover:border-midnight-500 transition-colors flex flex-col"
@@ -158,13 +165,13 @@ export function FeaturedShowcase() {
                     className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                   />
                 ) : (
-                  <CoverPlate title={project.title} index={idx + 1} />
+                  <CoverPlate title={project.title} index={displayIdx} />
                 )}
               </AsciiMediaReveal>
 
               <div className="flex items-center justify-between mb-2">
                 <span className="font-pixel text-[8px] text-midnight-500">
-                  P0{idx + 2}
+                  P{String(displayIdx + 1).padStart(2, "0")}
                 </span>
                 <span className="font-mono text-[10px] text-midnight-500 uppercase">
                   {project.year}
@@ -190,7 +197,8 @@ export function FeaturedShowcase() {
               </div>
             </Link>
           </article>
-        ))}
+          );
+        })}
       </div>
     </section>
   );

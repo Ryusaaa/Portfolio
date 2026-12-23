@@ -175,10 +175,10 @@ html.is-loading {
 
 /* ── Custom Pixel/ASCII cursor hides native cursor only on fine pointers when active ── */
 @media (hover: hover) and (pointer: fine) {
-  html.pixel-cursor-active,
-  html.pixel-cursor-active a,
-  html.pixel-cursor-active button,
-  html.pixel-cursor-active [role="button"] {
+  html.pixel-cursor-active:not(.native-cursor-active),
+  html.pixel-cursor-active:not(.native-cursor-active) a,
+  html.pixel-cursor-active:not(.native-cursor-active) button,
+  html.pixel-cursor-active:not(.native-cursor-active) [role="button"] {
     cursor: none !important;
   }
   html.pixel-cursor-active input,
@@ -186,6 +186,11 @@ html.is-loading {
   html.pixel-cursor-active select {
     cursor: text !important;
   }
+}
+
+html.native-cursor-active [data-pixel-cursor] {
+  opacity: 0 !important;
+  visibility: hidden !important;
 }
 
 /* ── Scroll progress bar ─────────────────────────────────────── */

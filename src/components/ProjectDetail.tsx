@@ -84,14 +84,16 @@ function Lightbox({ images, aspect = "video", activeIndex, onClose, onPrev, onNe
     return () => window.removeEventListener("keydown", handleKey);
   }, [open, onClose, onPrev, onNext]);
 
-  // Scroll lock + focus in on open
+  // Scroll lock + focus in on open + show native cursor
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    document.documentElement.classList.add("native-cursor-active");
     dialogRef.current?.querySelector<HTMLElement>("[data-close]")?.focus();
     return () => {
       document.body.style.overflow = prev;
+      document.documentElement.classList.remove("native-cursor-active");
     };
   }, [open]);
 
@@ -128,7 +130,7 @@ function Lightbox({ images, aspect = "video", activeIndex, onClose, onPrev, onNe
             data-close
             onClick={onClose}
             aria-label="Close lightbox"
-            className="cursor-target absolute top-5 right-6 font-mono text-[11px] uppercase tracking-widest text-midnight-300 hover:text-midnight-500 transition-colors flex items-center gap-2 z-10 focus-visible:outline-2 focus-visible:outline-midnight-500"
+            className="cursor-pointer absolute top-5 right-6 font-mono text-[11px] uppercase tracking-widest text-midnight-300 hover:text-midnight-500 transition-colors flex items-center gap-2 z-10 focus-visible:outline-2 focus-visible:outline-midnight-500"
           >
             <span className="text-base leading-none">✕</span> ESC
           </button>
@@ -136,7 +138,7 @@ function Lightbox({ images, aspect = "video", activeIndex, onClose, onPrev, onNe
           <button
             onClick={(e) => { e.stopPropagation(); onPrev(); }}
             aria-label="Previous image"
-            className="cursor-target absolute left-4 md:left-8 font-mono text-2xl text-midnight-300 hover:text-midnight-500 transition-colors z-10 p-2 focus-visible:outline-2 focus-visible:outline-midnight-500"
+            className="cursor-pointer absolute left-4 md:left-8 font-mono text-2xl text-midnight-300 hover:text-midnight-500 transition-colors z-10 p-2 focus-visible:outline-2 focus-visible:outline-midnight-500"
           >
             ←
           </button>
@@ -171,7 +173,7 @@ function Lightbox({ images, aspect = "video", activeIndex, onClose, onPrev, onNe
           <button
             onClick={(e) => { e.stopPropagation(); onNext(); }}
             aria-label="Next image"
-            className="cursor-target absolute right-4 md:right-8 font-mono text-2xl text-midnight-300 hover:text-midnight-500 transition-colors z-10 p-2 focus-visible:outline-2 focus-visible:outline-midnight-500"
+            className="cursor-pointer absolute right-4 md:right-8 font-mono text-2xl text-midnight-300 hover:text-midnight-500 transition-colors z-10 p-2 focus-visible:outline-2 focus-visible:outline-midnight-500"
           >
             →
           </button>
@@ -186,7 +188,7 @@ function Lightbox({ images, aspect = "video", activeIndex, onClose, onPrev, onNe
                 onClick={() => onSelect(i)}
                 aria-label={`Go to frame ${i + 1}`}
                 aria-current={i === activeIndex}
-                className={`cursor-target relative flex-shrink-0 ${
+                className={`cursor-pointer relative flex-shrink-0 ${
                   isPortrait ? "w-8 h-14" : "w-14 h-9"
                 } border bg-midnight-900 overflow-hidden transition-opacity duration-200 focus-visible:outline-2 focus-visible:outline-midnight-500 ${
                   i === activeIndex ? "border-midnight-500 opacity-100" : "border-midnight-700 opacity-40 hover:opacity-70"

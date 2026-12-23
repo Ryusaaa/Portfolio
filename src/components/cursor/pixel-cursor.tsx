@@ -60,6 +60,9 @@ export function PixelCursor() {
       if (e.pointerType !== "mouse") return;
       tx = e.clientX;
       ty = e.clientY;
+      if (document.documentElement.classList.contains("native-cursor-active")) {
+        return;
+      }
       if (!visible) {
         visible = true;
         cx = tx;
@@ -110,6 +113,7 @@ export function PixelCursor() {
     <div
       ref={rootRef}
       aria-hidden="true"
+      data-pixel-cursor="true"
       data-mode="default"
       className="pointer-events-none fixed top-0 left-0 z-[1000] opacity-0 transition-opacity duration-150 -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5"
       style={{ willChange: "transform" }}

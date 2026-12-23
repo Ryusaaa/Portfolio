@@ -54,18 +54,81 @@ interface LightboxProps {
   onSelect: (i: number) => void;
 }
 
+function LightboxSlide({
+  src,
+  index,
+  isPortrait,
+}: {
+  src: string;
+  index: number;
+  isPortrait: boolean;
+}) {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <div className="relative w-full h-full">
+      {!loaded && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-midnight-900 overflow-hidden"
+        >
+          <div className="scan-line pointer-events-none absolute top-0 bottom-0 left-0 w-[2px] bg-midnight-500/70" />
+          <div className="w-8 h-8 rounded-full border-2 border-midnight-700 border-t-midnight-500 animate-spin" />
+          <span className="font-mono text-[10px] uppercase tracking-[0.28em] text-midnight-300">
+            LOADING FRAME {pad(index + 1)}
+            <span className="loader-blink text-midnight-500">_</span>
+          </span>
+        </div>
+      )}
+      <Image
+        src={src}
+        alt={`Frame ${index + 1}`}
+        fill
+        className={`object-contain transition-opacity duration-300 ease-out ${
+          loaded ? "opacity-100" : "opacity-0"
+        }`}
+        sizes={isPortrait ? "(min-width: 768px) 420px, 82vw" : "(min-width: 1024px) 1024px, 90vw"}
+        priority
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+      />
+    </div>
+  );
+}
+
 function Lightbox({ images, aspect = "video", activeIndex, onClose, onPrev, onNext, onSelect }: LightboxProps) {
   const isPortrait = aspect === "portrait";
   const dialogRef = useRef<HTMLDivElement>(null);
   const open = activeIndex !== null;
+  const reduce = useReducedMotion();
+  const [direction, setDirection] = useState<1 | -1>(1);
+
+  const handlePrev = useCallback(() => {
+    setDirection(-1);
+    onPrev();
+  }, [onPrev]);
+
+  const handleNext = useCallback(() => {
+    setDirection(1);
+    onNext();
+  }, [onNext]);
+
+  const handleSelect = useCallback(
+    (i: number) => {
+      setDirection(activeIndex !== null && i < activeIndex ? -1 : 1);
+      onSelect(i);
+    },
+    [activeIndex, onSelect]
+  );
 
   // Keys + focus trap
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      if (e.key === "ArrowLeft") onPrev();
-      if (e.key === "ArrowRight") onNext();
+      if (e.key === "ArrowLeft") handlePrev();
+      if (e.key === "ArrowRight") handleNext();
       if (e.key === "Tab" && dialogRef.current) {
         const f = dialogRef.current.querySelectorAll<HTMLElement>("button");
         if (!f.length) return;
@@ -82,7 +145,7 @@ function Lightbox({ images, aspect = "video", activeIndex, onClose, onPrev, onNe
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [open, onClose, onPrev, onNext]);
+  }, [open, onClose, handlePrev, handleNext]);
 
   // Scroll lock + focus in on open + show native cursor
   useEffect(() => {
@@ -105,6 +168,24 @@ function Lightbox({ images, aspect = "video", activeIndex, onClose, onPrev, onNe
       if (src) new window.Image().src = src;
     });
   }, [activeIndex, images]);
+
+  const slideVariants = {
+    enter: (dir: number) => ({
+      opacity: 0,
+      x: reduce ? 0 : dir * 48,
+      scale: reduce ? 1 : 0.985,
+    }),
+    center: {
+      opacity: 1,
+      x: 0,
+      scale: 1,
+    },
+    exit: (dir: number) => ({
+      opacity: 0,
+      x: reduce ? 0 : dir * -48,
+      scale: reduce ? 1 : 0.985,
+    }),
+  };
 
   return (
     <AnimatePresence>
@@ -136,42 +217,47 @@ function Lightbox({ images, aspect = "video", activeIndex, onClose, onPrev, onNe
           </button>
 
           <button
-            onClick={(e) => { e.stopPropagation(); onPrev(); }}
+            onClick={(e) => { e.stopPropagation(); handlePrev(); }}
             aria-label="Previous image"
             className="cursor-pointer absolute left-4 md:left-8 font-mono text-2xl text-midnight-300 hover:text-midnight-500 transition-colors z-10 p-2 focus-visible:outline-2 focus-visible:outline-midnight-500"
           >
             ←
           </button>
 
-          <motion.div
-            key={activeIndex}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25, ease: EASE }}
+          <div
             className={
               isPortrait
-                ? "relative h-[76vh] max-h-[820px] max-w-[82vw] aspect-[9/19] border border-midnight-700 bg-midnight-900"
-                : "relative w-[90vw] max-w-5xl aspect-video border border-midnight-700 bg-midnight-900"
+                ? "relative h-[76vh] max-h-[820px] max-w-[82vw] aspect-[9/19] border border-midnight-700 bg-midnight-900 overflow-hidden"
+                : "relative w-[90vw] max-w-5xl aspect-video border border-midnight-700 bg-midnight-900 overflow-hidden"
             }
             onClick={(e) => e.stopPropagation()}
           >
-            <Image
-              src={images[activeIndex]}
-              alt={`Frame ${activeIndex + 1}`}
-              fill
-              className="object-contain"
-              sizes={isPortrait ? "(min-width: 768px) 420px, 82vw" : "(min-width: 1024px) 1024px, 90vw"}
-              priority
-            />
-            <div className="absolute bottom-0 left-0 right-0 px-4 py-2 flex items-center justify-between">
-              <span className="font-mono text-[9px] text-midnight-500 tracking-widest">FRAME {pad(activeIndex + 1)}</span>
-              <span className="font-mono text-[9px] text-midnight-300 tracking-widest">USE ← → TO NAVIGATE</span>
+            <AnimatePresence mode="popLayout" custom={direction} initial={false}>
+              <motion.div
+                key={activeIndex}
+                custom={direction}
+                variants={slideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={{ duration: reduce ? 0.01 : 0.34, ease: EASE }}
+                className="w-full h-full"
+              >
+                <LightboxSlide src={images[activeIndex]} index={activeIndex} isPortrait={isPortrait} />
+              </motion.div>
+            </AnimatePresence>
+            <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 px-4 py-2.5 bg-gradient-to-t from-midnight-950/85 via-midnight-950/40 to-transparent flex items-center justify-between gap-4">
+              <span className="font-mono text-[9px] text-midnight-500 tracking-widest truncate">
+                {formatFrameLabel(images[activeIndex], activeIndex)}
+              </span>
+              <span className="flex-shrink-0 font-mono text-[9px] text-midnight-300 tracking-widest">
+                USE ← → TO NAVIGATE
+              </span>
             </div>
-          </motion.div>
+          </div>
 
           <button
-            onClick={(e) => { e.stopPropagation(); onNext(); }}
+            onClick={(e) => { e.stopPropagation(); handleNext(); }}
             aria-label="Next image"
             className="cursor-pointer absolute right-4 md:right-8 font-mono text-2xl text-midnight-300 hover:text-midnight-500 transition-colors z-10 p-2 focus-visible:outline-2 focus-visible:outline-midnight-500"
           >
@@ -185,7 +271,7 @@ function Lightbox({ images, aspect = "video", activeIndex, onClose, onPrev, onNe
             {images.map((src, i) => (
               <button
                 key={src}
-                onClick={() => onSelect(i)}
+                onClick={() => handleSelect(i)}
                 aria-label={`Go to frame ${i + 1}`}
                 aria-current={i === activeIndex}
                 className={`cursor-pointer relative flex-shrink-0 ${

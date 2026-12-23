@@ -496,7 +496,7 @@ function LinksSection({ project }: { project: Project }) {
   );
 }
 
-const MAX_PER_SET = 7;
+const MAX_PER_SET = 6;
 
 function formatFrameLabel(src: string, index: number): string {
   const decoded = decodeURIComponent(src);
@@ -613,10 +613,9 @@ function GallerySection({ images, aspect = "video" }: { images: string[]; aspect
               radius={0}
               grayscale={true}
               showLabels={true}
-              parallax={0.5}
-              tilt={isCompact ? 0 : 7}
-              duration={0.6}
-              ease="power3.out"
+              parallax={0.45}
+              tilt={0}
+              duration={0.45}
               trigger="hover"
               accentColor={accentColor}
               overlayColor={overlayColor}

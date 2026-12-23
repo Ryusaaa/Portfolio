@@ -154,6 +154,8 @@ export default function ProjectsPage() {
                 onSettledChange={setIsSettled}
                 loop={filtered.length > 1}
                 showArrows={filtered.length > 1}
+                duration={0.65}
+                maxDpr={1.25}
                 distortion={1.05}
                 dispersion={1.15}
                 shine={1.0}
@@ -183,7 +185,7 @@ export default function ProjectsPage() {
                             title: activeProject.title,
                             waitForCover: true,
                           }}
-                          className="pointer-events-auto cursor-target ma-btn inline-flex items-center gap-3 font-mono text-xs md:text-sm uppercase tracking-[0.2em] px-6 py-3.5 border border-midnight-500 bg-midnight-950/90 backdrop-blur-sm text-archive-paper shadow-[4px_4px_0_var(--midnight-700)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-midnight-500"
+                          className="pointer-events-auto cursor-target ma-btn inline-flex items-center gap-3 font-mono text-xs md:text-sm uppercase tracking-[0.2em] px-6 py-3.5 border border-midnight-500 bg-midnight-950/95 text-archive-paper shadow-[4px_4px_0_var(--midnight-700)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-midnight-500"
                         >
                           View Detail
                           <span className="ma-btn-arrow">→</span>

@@ -45,6 +45,9 @@ export interface LiquidDragProps {
   style?: CSSProperties;
 }
 
+const MAX_TEX_WIDTH = 1280;
+const MAX_TEX_HEIGHT = 720;
+
 const VERTEX_SHADER = `#version 300 es
 in vec2 aPosition;
 out vec2 vUv;
@@ -54,7 +57,7 @@ void main() {
 }`;
 
 const FRAGMENT_SHADER = `#version 300 es
-precision highp float;
+precision mediump float;
 
 uniform sampler2D uCurrent;
 uniform sampler2D uTarget;
@@ -99,6 +102,12 @@ void main() {
 
   float boundary = mix(-0.18, 1.18, sweep) + bulge + wave;
   float signedDist = dir > 0.0 ? (uv.x - boundary) : (boundary - uv.x);
+
+  // Fast-path outside liquid meniscus: single texture lookup
+  if (abs(signedDist) > 0.15) {
+    outColor = signedDist > 0.0 ? texture(uTarget, uv) : texture(uCurrent, uv);
+    return;
+  }
 
   float band = exp(-abs(signedDist) * 7.5) * intensity;
   float velBoost = 1.0 + min(abs(uVelocity) * 0.25, 0.8);
@@ -197,7 +206,7 @@ function bakeSlideCanvas(
   loadedImage: HTMLImageElement | undefined,
   width: number,
   height: number,
-  dpr: number,
+  texDpr: number,
   options: {
     titleSize: number;
     imageSize: number;
@@ -207,8 +216,8 @@ function bakeSlideCanvas(
     slideProgressAngle: number;
   }
 ) {
-  const pxW = Math.max(2, Math.round(width * dpr));
-  const pxH = Math.max(2, Math.round(height * dpr));
+  const pxW = Math.max(2, Math.round(width * texDpr));
+  const pxH = Math.max(2, Math.round(height * texDpr));
   if (canvas.width !== pxW || canvas.height !== pxH) {
     canvas.width = pxW;
     canvas.height = pxH;
@@ -218,7 +227,7 @@ function bakeSlideCanvas(
   if (!ctx) return;
 
   ctx.save();
-  ctx.scale(dpr, dpr);
+  ctx.scale(texDpr, texDpr);
 
   const bg = item.background ?? "#050505";
   const fg = item.color ?? "#d9d3c4";
@@ -289,7 +298,6 @@ function bakeSlideCanvas(
     let drawX = frameX;
     let drawY = frameY;
 
-    // Cover-fit inside the framed viewport cleanly
     if (imgAspect > boxAspect) {
       drawH = frameH;
       drawW = frameH * imgAspect;
@@ -314,7 +322,6 @@ function bakeSlideCanvas(
     ctx.fillRect(frameX, frameY, frameW, frameH);
     ctx.restore();
   } else {
-    // Typographic Midnight Archive placeholder plate
     ctx.fillStyle = dark ? "rgba(183, 209, 46, 0.08)" : "rgba(76, 102, 32, 0.08)";
     ctx.fillRect(frameX, frameY, frameW, frameH);
     if (item.badge) {
@@ -326,7 +333,6 @@ function bakeSlideCanvas(
     }
   }
 
-  // Crisp accent border
   ctx.strokeStyle = dark ? "rgba(183, 209, 46, 0.55)" : "rgba(76, 102, 32, 0.55)";
   ctx.lineWidth = 1.25;
   ctx.strokeRect(frameX + 0.5, frameY + 0.5, frameW - 1, frameH - 1);
@@ -350,7 +356,7 @@ export function LiquidDrag({
   rotateImages = false,
   fontFamily = "Clash Display, Helvetica Neue, Arial, sans-serif",
   fontWeight = 700,
-  maxDpr = 2,
+  maxDpr = 1.5,
   onIndexChange,
   onSettledChange,
   ariaLabel = "Project carousel",
@@ -425,9 +431,9 @@ export function LiquidDrag({
   });
 
   const glStateRef = useRef<{
-    gl: WebGL2RenderingContext;
-    textures: (WebGLTexture | null)[];
-    bakeAll: () => void;
+    ensureSlideBaked: (idx: number) => void;
+    invalidateAndWarm: () => void;
+    warmNeighbors: () => void;
     requestRender: () => void;
   } | null>(null);
 
@@ -446,7 +452,6 @@ export function LiquidDrag({
       const next = wrapIndex(nextRaw, len, propsRef.current.loop);
       if (next === st.currentIndex && !st.isAnimating && !st.isDragging) return;
 
-      // If already mid-animation, snap current state cleanly before starting new transition
       if (st.isAnimating && st.commitOnEnd) {
         st.currentIndex = st.targetIndex;
         setDisplayIndex(st.currentIndex);
@@ -479,6 +484,7 @@ export function LiquidDrag({
       st.animToProgress = 1;
       st.commitOnEnd = true;
       emitSettled(false);
+      glStateRef.current?.ensureSlideBaked(next);
       glStateRef.current?.requestRender();
     },
     [emitSettled, useFallback]
@@ -495,7 +501,7 @@ export function LiquidDrag({
     }
   }, [externalIndex, items.length, loop, stepToIndex]);
 
-  // Reset if items array shrinks below current index
+  // Reset if items array shrinks below current index & refresh stale textures
   useEffect(() => {
     const st = animRef.current;
     const safe = wrapIndex(st.currentIndex, items.length, loop);
@@ -507,7 +513,7 @@ export function LiquidDrag({
       setDisplayIndex(safe);
       emitSettled(true);
     }
-    glStateRef.current?.bakeAll();
+    glStateRef.current?.invalidateAndWarm();
     glStateRef.current?.requestRender();
   }, [items, loop, emitSettled]);
 
@@ -525,7 +531,7 @@ export function LiquidDrag({
       ? null
       : canvas.getContext("webgl2", {
           alpha: false,
-          antialias: true,
+          antialias: false,
           depth: false,
           stencil: false,
           preserveDrawingBuffer: false,
@@ -566,11 +572,19 @@ export function LiquidDrag({
     gl.bindVertexArray(null);
 
     let alive = true;
+    let inView = true;
     let rafId = 0;
+    let idleId: number | null = null;
+    let idleFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const slideCanvases = new Map<number, HTMLCanvasElement>();
+    // Single shared offscreen canvas for baking textures sequentially
+    const sharedOffscreen = document.createElement("canvas");
     const loadedImages = new Map<string, HTMLImageElement>();
+    const loadingSrcs = new Set<string>();
     const textures: (WebGLTexture | null)[] = [];
+    const slideVersion = new Map<number, number>();
+    let bakedVersion = 1;
 
     const ensureTextureCount = (count: number) => {
       while (textures.length < count) {
@@ -585,74 +599,153 @@ export function LiquidDrag({
       }
     };
 
-    const bakeSlide = (idx: number) => {
+    const requestImageLoad = (src: string) => {
+      if (loadedImages.has(src) || loadingSrcs.has(src)) return;
+      loadingSrcs.add(src);
+      const img = new window.Image();
+      img.crossOrigin = "anonymous";
+      img.decoding = "async";
+      img.onload = () => {
+        if (!alive) return;
+        void (img.decode ? img.decode().catch(() => undefined) : Promise.resolve()).then(() => {
+          if (!alive) return;
+          loadingSrcs.delete(src);
+          loadedImages.set(src, img);
+
+          const p = propsRef.current;
+          const st = animRef.current;
+          let touchesVisible = false;
+
+          for (let i = 0; i < p.items.length; i++) {
+            if (p.items[i].image === src) {
+              slideVersion.delete(i);
+              if (i === st.currentIndex || i === st.targetIndex) {
+                ensureSlideBaked(i);
+                touchesVisible = true;
+              }
+            }
+          }
+          if (touchesVisible) {
+            requestRender();
+          }
+        });
+      };
+      img.onerror = () => {
+        loadingSrcs.delete(src);
+      };
+      img.src = src;
+    };
+
+    const ensureSlideBaked = (idx: number) => {
       const p = propsRef.current;
       const item = p.items[idx];
       if (!item) return;
       ensureTextureCount(p.items.length);
 
-      let off = slideCanvases.get(idx);
-      if (!off) {
-        off = document.createElement("canvas");
-        slideCanvases.set(idx, off);
+      if (item.image && !loadedImages.has(item.image)) {
+        requestImageLoad(item.image);
       }
 
+      if (slideVersion.get(idx) === bakedVersion) return;
+      slideVersion.set(idx, bakedVersion);
+
       const st = animRef.current;
+      const rawW = st.width * st.dpr;
+      const rawH = st.height * st.dpr;
+      const capScale = Math.min(1, MAX_TEX_WIDTH / Math.max(1, rawW), MAX_TEX_HEIGHT / Math.max(1, rawH));
+      const texDpr = st.dpr * capScale;
+
       const angle = p.rotateImages ? ((idx % 2 === 0 ? -1 : 1) * 0.025) : 0;
-      bakeSlideCanvas(off, item, item.image ? loadedImages.get(item.image) : undefined, st.width, st.height, st.dpr, {
-        titleSize: p.titleSize,
-        imageSize: p.imageSize,
-        rotateImages: p.rotateImages,
-        fontFamily: p.fontFamily,
-        fontWeight: p.fontWeight,
-        slideProgressAngle: angle,
-      });
+      bakeSlideCanvas(
+        sharedOffscreen,
+        item,
+        item.image ? loadedImages.get(item.image) : undefined,
+        st.width,
+        st.height,
+        texDpr,
+        {
+          titleSize: p.titleSize,
+          imageSize: p.imageSize,
+          rotateImages: p.rotateImages,
+          fontFamily: p.fontFamily,
+          fontWeight: p.fontWeight,
+          slideProgressAngle: angle,
+        }
+      );
 
       const tex = textures[idx];
       if (tex) {
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, off);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sharedOffscreen);
       }
     };
 
-    const bakeAll = () => {
-      const p = propsRef.current;
-      ensureTextureCount(p.items.length);
-      for (let i = 0; i < p.items.length; i++) {
-        const src = p.items[i].image;
-        if (src && !loadedImages.has(src)) {
-          const img = new window.Image();
-          img.crossOrigin = "anonymous";
-          img.decoding = "async";
-          img.onload = () => {
-            if (!alive) return;
-            loadedImages.set(src, img);
-            bakeAll();
-            requestRender();
-          };
-          img.src = src;
-        }
-        bakeSlide(i);
+    const clearWarmSchedule = () => {
+      if (idleId !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+        idleId = null;
+      }
+      if (idleFallbackTimer !== null) {
+        clearTimeout(idleFallbackTimer);
+        idleFallbackTimer = null;
       }
     };
 
-    const updateSize = () => {
+    const warmNeighbors = () => {
+      clearWarmSchedule();
+      const len = propsRef.current.items.length;
+      if (len <= 1) return;
+
+      const run = () => {
+        if (!alive) return;
+        const st = animRef.current;
+        const lp = propsRef.current.loop;
+        const nextIdx = wrapIndex(st.currentIndex + 1, len, lp);
+        const prevIdx = wrapIndex(st.currentIndex - 1, len, lp);
+        ensureSlideBaked(nextIdx);
+        ensureSlideBaked(prevIdx);
+      };
+
+      if (typeof window.requestIdleCallback === "function") {
+        idleId = window.requestIdleCallback(run, { timeout: 250 });
+      } else {
+        idleFallbackTimer = setTimeout(run, 80);
+      }
+    };
+
+    const invalidateAndWarm = () => {
+      bakedVersion += 1;
       const st = animRef.current;
-      const width = Math.max(2, container.clientWidth);
-      const height = Math.max(2, container.clientHeight);
+      ensureSlideBaked(st.currentIndex);
+      if (st.targetIndex !== st.currentIndex) {
+        ensureSlideBaked(st.targetIndex);
+      }
+      warmNeighbors();
+    };
+
+    const updateSize = (force = false) => {
+      const st = animRef.current;
+      const width = Math.max(2, Math.round(container.clientWidth));
+      const height = Math.max(2, Math.round(container.clientHeight));
       const dpr = Math.min(window.devicePixelRatio || 1, propsRef.current.maxDpr);
+
+      if (!force && width === st.width && height === st.height && dpr === st.dpr) {
+        return false;
+      }
+
       st.width = width;
       st.height = height;
       st.dpr = dpr;
       canvas.width = Math.max(2, Math.round(width * dpr));
       canvas.height = Math.max(2, Math.round(height * dpr));
-      bakeAll();
+      invalidateAndWarm();
+      return true;
     };
 
     const draw = (now: number) => {
       rafId = 0;
-      if (!alive) return;
+      if (!alive || !inView || document.hidden) return;
 
       const st = animRef.current;
       const p = propsRef.current;
@@ -661,7 +754,6 @@ export function LiquidDrag({
         const elapsed = (now - st.animStartTime) / 1000;
         const dur = Math.max(0.15, p.duration);
         const t = Math.min(1, elapsed / dur);
-        // Cubic ease-out
         const eased = 1 - Math.pow(1 - t, 3);
         st.progress = st.animFromProgress + (st.animToProgress - st.animFromProgress) * eased;
 
@@ -676,10 +768,16 @@ export function LiquidDrag({
           st.velocity = 0;
           st.commitOnEnd = false;
           emitSettled(true);
+          warmNeighbors();
         }
       }
 
       if (p.items.length === 0) return;
+
+      ensureSlideBaked(st.currentIndex);
+      if (st.targetIndex !== st.currentIndex) {
+        ensureSlideBaked(st.targetIndex);
+      }
 
       const currTex = textures[st.currentIndex] ?? textures[0];
       const targTex = textures[st.targetIndex] ?? currTex;
@@ -714,26 +812,49 @@ export function LiquidDrag({
     };
 
     const requestRender = () => {
-      if (!rafId && alive) {
+      if (!rafId && alive && inView && !document.hidden) {
         rafId = requestAnimationFrame(draw);
       }
     };
 
-    glStateRef.current = { gl, textures, bakeAll, requestRender };
+    glStateRef.current = { ensureSlideBaked, invalidateAndWarm, warmNeighbors, requestRender };
 
-    updateSize();
+    updateSize(true);
     requestRender();
 
     const ro = new ResizeObserver(() => {
-      updateSize();
-      requestRender();
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        resizeTimer = null;
+        if (!alive) return;
+        if (updateSize(false)) {
+          requestRender();
+        }
+      }, 120);
     });
     ro.observe(container);
+
+    let io: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        (entries) => {
+          inView = entries[0]?.isIntersecting ?? true;
+          if (inView) requestRender();
+        },
+        { threshold: 0.01 }
+      );
+      io.observe(container);
+    }
+
+    const onVisibility = () => {
+      if (!document.hidden && inView) requestRender();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     if (typeof document !== "undefined" && document.fonts?.ready) {
       void document.fonts.ready.then(() => {
         if (!alive) return;
-        bakeAll();
+        invalidateAndWarm();
         requestRender();
       });
     }
@@ -741,7 +862,11 @@ export function LiquidDrag({
     return () => {
       alive = false;
       if (rafId) cancelAnimationFrame(rafId);
+      if (resizeTimer) clearTimeout(resizeTimer);
+      clearWarmSchedule();
       ro.disconnect();
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
       glStateRef.current = null;
       textures.forEach((t) => t && gl.deleteTexture(t));
       gl.deleteBuffer(buffer);
@@ -799,11 +924,14 @@ export function LiquidDrag({
     const rawProgress = (Math.abs(totalDx) / (width * 0.55)) * dragSensitivity;
 
     if (canMove) {
+      const nextIdx = wrapIndex(nextCandidate, items.length, loop);
+      if (st.targetIndex !== nextIdx) {
+        st.targetIndex = nextIdx;
+        glStateRef.current?.ensureSlideBaked(nextIdx);
+      }
       st.direction = dir;
-      st.targetIndex = wrapIndex(nextCandidate, items.length, loop);
       st.progress = Math.min(0.98, rawProgress);
     } else {
-      // Elastic resistance at ends when loop is false
       st.direction = dir;
       st.targetIndex = st.currentIndex;
       st.progress = Math.min(0.18, rawProgress * 0.25);
@@ -901,6 +1029,7 @@ export function LiquidDrag({
                   src={activeItem.image}
                   alt={activeItem.alt ?? activeItem.title}
                   fill
+                  quality={75}
                   sizes="(min-width: 768px) 60vw, 90vw"
                   className="object-cover"
                 />
@@ -920,7 +1049,7 @@ export function LiquidDrag({
             type="button"
             aria-label="Previous project"
             onClick={() => stepToIndex(animRef.current.currentIndex - 1, -1)}
-            className="cursor-target absolute left-3 md:left-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 flex items-center justify-center border border-midnight-700 bg-midnight-950/85 hover:border-midnight-500 hover:text-midnight-500 text-archive-paper font-mono text-base transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-midnight-500"
+            className="cursor-target absolute left-3 md:left-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 flex items-center justify-center border border-midnight-700 bg-midnight-950/90 hover:border-midnight-500 hover:text-midnight-500 text-archive-paper font-mono text-base transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-midnight-500"
           >
             ←
           </button>
@@ -928,7 +1057,7 @@ export function LiquidDrag({
             type="button"
             aria-label="Next project"
             onClick={() => stepToIndex(animRef.current.currentIndex + 1, 1)}
-            className="cursor-target absolute right-3 md:right-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 flex items-center justify-center border border-midnight-700 bg-midnight-950/85 hover:border-midnight-500 hover:text-midnight-500 text-archive-paper font-mono text-base transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-midnight-500"
+            className="cursor-target absolute right-3 md:right-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 flex items-center justify-center border border-midnight-700 bg-midnight-950/90 hover:border-midnight-500 hover:text-midnight-500 text-archive-paper font-mono text-base transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-midnight-500"
           >
             →
           </button>

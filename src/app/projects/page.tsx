@@ -154,12 +154,12 @@ export default function ProjectsPage() {
                 onSettledChange={setIsSettled}
                 loop={filtered.length > 1}
                 showArrows={filtered.length > 1}
-                duration={0.65}
+                duration={1.15}
                 maxDpr={1.25}
                 distortion={1.05}
                 dispersion={1.15}
                 shine={1.0}
-                dragSensitivity={1.05}
+                dragSensitivity={0.85}
                 fontFamily="Clash Display, Arial Black, Arial, sans-serif"
                 fontWeight={700}
                 ariaLabel="Interactive project showcase carousel"

@@ -346,7 +346,7 @@ export function LiquidDrag({
   activeIndex: externalIndex,
   showArrows = true,
   loop = true,
-  duration = 0.85,
+  duration = 1.15,
   dragSensitivity = 1,
   distortion = 1,
   dispersion = 1,
@@ -411,14 +411,18 @@ export function LiquidDrag({
     currentIndex: wrapIndex(externalIndex ?? 0, items.length, loop),
     targetIndex: wrapIndex(externalIndex ?? 0, items.length, loop),
     progress: 0,
+    dragTargetProgress: 0,
     direction: 1,
     isDragging: false,
     isAnimating: false,
+    animFromDrag: false,
     pointerId: -1,
     startX: 0,
     lastX: 0,
     lastTime: 0,
+    lastFrameTime: 0,
     pointerY: 0.5,
+    dragTargetPointerY: 0.5,
     velocity: 0,
     animStartTime: 0,
     animFromProgress: 0,
@@ -478,7 +482,9 @@ export function LiquidDrag({
       st.targetIndex = next;
       st.direction = dir;
       st.progress = 0.001;
+      st.dragTargetProgress = 0.001;
       st.isAnimating = true;
+      st.animFromDrag = false;
       st.animStartTime = performance.now();
       st.animFromProgress = 0.001;
       st.animToProgress = 1;
@@ -749,22 +755,38 @@ export function LiquidDrag({
 
       const st = animRef.current;
       const p = propsRef.current;
+      const dt = st.lastFrameTime > 0 ? Math.min(0.05, Math.max(0.001, (now - st.lastFrameTime) / 1000)) : 1 / 60;
+      st.lastFrameTime = now;
 
-      if (st.isAnimating) {
+      if (st.isDragging) {
+        const damp = 1 - Math.exp(-dt * 12);
+        st.progress += (st.dragTargetProgress - st.progress) * damp;
+        st.pointerY += (st.dragTargetPointerY - st.pointerY) * damp;
+        st.velocity *= Math.exp(-dt * 6);
+      } else if (st.isAnimating) {
         const elapsed = (now - st.animStartTime) / 1000;
-        const dur = Math.max(0.15, p.duration);
+        const baseDur = Math.max(0.25, p.duration);
+        const dur = st.animFromDrag
+          ? Math.max(0.55, baseDur * Math.max(0.55, Math.abs(st.animToProgress - st.animFromProgress)))
+          : baseDur;
         const t = Math.min(1, elapsed / dur);
-        const eased = 1 - Math.pow(1 - t, 3);
+        const eased = st.animFromDrag
+          ? 1 - Math.pow(1 - t, 2.5)
+          : t < 0.5
+            ? 4 * t * t * t
+            : 1 - Math.pow(-2 * t + 2, 3) / 2;
         st.progress = st.animFromProgress + (st.animToProgress - st.animFromProgress) * eased;
 
         if (t >= 1) {
           st.isAnimating = false;
+          st.animFromDrag = false;
           if (st.commitOnEnd) {
             st.currentIndex = st.targetIndex;
             setDisplayIndex(st.currentIndex);
             onIndexChangeRef.current?.(st.currentIndex);
           }
           st.progress = 0;
+          st.dragTargetProgress = 0;
           st.velocity = 0;
           st.commitOnEnd = false;
           emitSettled(true);
@@ -888,14 +910,19 @@ export function LiquidDrag({
     }
 
     st.isAnimating = false;
+    st.animFromDrag = false;
     st.isDragging = true;
     st.pointerId = e.pointerId;
     st.startX = e.clientX;
     st.lastX = e.clientX;
     st.lastTime = performance.now();
+    st.lastFrameTime = st.lastTime;
     st.velocity = 0;
     st.progress = 0;
-    st.pointerY = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
+    st.dragTargetProgress = 0;
+    const py = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
+    st.pointerY = py;
+    st.dragTargetPointerY = py;
 
     e.currentTarget.setPointerCapture?.(e.pointerId);
     emitSettled(false);
@@ -913,7 +940,7 @@ export function LiquidDrag({
     st.velocity = (dxStep / dt) * 1.4;
     st.lastX = e.clientX;
     st.lastTime = now;
-    st.pointerY = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
+    st.dragTargetPointerY = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
 
     const totalDx = e.clientX - st.startX;
     const dir = totalDx <= 0 ? 1 : -1;
@@ -930,11 +957,11 @@ export function LiquidDrag({
         glStateRef.current?.ensureSlideBaked(nextIdx);
       }
       st.direction = dir;
-      st.progress = Math.min(0.98, rawProgress);
+      st.dragTargetProgress = Math.min(0.98, rawProgress);
     } else {
       st.direction = dir;
       st.targetIndex = st.currentIndex;
-      st.progress = Math.min(0.18, rawProgress * 0.25);
+      st.dragTargetProgress = Math.min(0.18, rawProgress * 0.25);
     }
 
     glStateRef.current?.requestRender();
@@ -952,7 +979,7 @@ export function LiquidDrag({
 
     const canCommit =
       st.targetIndex !== st.currentIndex &&
-      (st.progress > 0.22 || Math.abs(st.velocity) > 0.55);
+      (st.dragTargetProgress > 0.22 || st.progress > 0.22 || Math.abs(st.velocity) > 0.55);
 
     if (useFallback) {
       if (canCommit) {
@@ -961,11 +988,13 @@ export function LiquidDrag({
         onIndexChangeRef.current?.(st.currentIndex);
       }
       st.progress = 0;
+      st.dragTargetProgress = 0;
       emitSettled(true);
       return;
     }
 
     st.isAnimating = true;
+    st.animFromDrag = true;
     st.animStartTime = performance.now();
     st.animFromProgress = st.progress;
     st.animToProgress = canCommit ? 1 : 0;

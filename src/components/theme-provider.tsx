@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 export type Theme = "dark" | "light";
 
@@ -26,37 +34,49 @@ function applyThemeClass(theme: Theme, animate = false) {
   root.classList.add(theme);
 }
 
+function subscribeSystemTheme(callback: () => void) {
+  const mq = window.matchMedia?.("(prefers-color-scheme: light)");
+  if (!mq) return () => {};
+  mq.addEventListener("change", callback);
+  return () => mq.removeEventListener("change", callback);
+}
+
+function getSystemThemeSnapshot(): Theme {
+  if (typeof window === "undefined") return "dark";
+  return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+
+function getServerThemeSnapshot(): Theme {
+  return "dark";
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("dark");
+  const systemTheme = useSyncExternalStore(
+    subscribeSystemTheme,
+    getSystemThemeSnapshot,
+    getServerThemeSnapshot
+  );
+  const [override, setOverride] = useState<Theme | null>(null);
+  const animateNextRef = useRef(false);
+
+  const theme: Theme = override ?? systemTheme;
 
   useEffect(() => {
-    const mq = window.matchMedia?.("(prefers-color-scheme: light)");
-    const getSystemTheme = (): Theme => (mq?.matches ? "light" : "dark");
-
-    const initial = getSystemTheme();
-    setThemeState(initial);
-    applyThemeClass(initial, false);
-
-    if (!mq) return;
-    const onChange = (e: MediaQueryListEvent) => {
-      const next: Theme = e.matches ? "light" : "dark";
-      setThemeState(next);
-      applyThemeClass(next, true);
-    };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
+    const animate = animateNextRef.current;
+    animateNextRef.current = false;
+    applyThemeClass(theme, animate);
+  }, [theme]);
 
   const setTheme = useCallback((next: Theme) => {
-    setThemeState(next);
-    applyThemeClass(next, true);
+    animateNextRef.current = true;
+    setOverride(next);
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setThemeState((prev) => {
-      const next: Theme = prev === "dark" ? "light" : "dark";
-      applyThemeClass(next, true);
-      return next;
+    animateNextRef.current = true;
+    setOverride((prev) => {
+      const current = prev ?? getSystemThemeSnapshot();
+      return current === "dark" ? "light" : "dark";
     });
   }, []);
 

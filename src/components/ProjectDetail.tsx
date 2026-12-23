@@ -16,6 +16,8 @@ import { Magnet } from "./magnetic-cta";
 import { CoverPlate } from "./cover-plate";
 import { AsciiReveal } from "ascii-reveal";
 import SplitText from "./reactbits/split-text";
+import AccordionGallery, { type AccordionGalleryItem } from "./reactbits/accordion-gallery";
+import { useTheme } from "./theme-provider";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -219,12 +221,12 @@ function Breadcrumb({ project, index }: { project: Project; index: number }) {
   return (
     <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-8 font-mono text-[10px] md:text-xs uppercase tracking-[0.25em]">
       <TransitionLink
-        href={`/#work-${project.slug}`}
-        transition={{ index, title: "Selected Works", waitForCover: false }}
+        href="/projects"
+        transition={{ index, title: "Projects", waitForCover: false }}
         className="cursor-target back-btn group text-midnight-300 hover:text-midnight-500 transition-colors duration-200"
       >
         <span className="inline-block transition-transform duration-200 group-hover:-translate-x-1">←</span>
-        Selected Works
+        Projects
       </TransitionLink>
       <span aria-hidden="true" className="text-midnight-700">/</span>
       <span className="text-midnight-300" aria-current="page">
@@ -492,54 +494,60 @@ function LinksSection({ project }: { project: Project }) {
   );
 }
 
-function GalleryFrame({
-  src,
-  i,
-  aspect = "video",
-  onOpen,
-}: {
-  src: string;
-  i: number;
-  aspect?: "video" | "portrait";
-  onOpen: (i: number, el: HTMLButtonElement) => void;
-}) {
-  const [loaded, setLoaded] = useState(false);
-  const isPortrait = aspect === "portrait";
-  return (
-    <button
-      onClick={(e) => onOpen(i, e.currentTarget)}
-      aria-label={`Open frame ${i + 1} in full view`}
-      className={`cursor-target relative flex-shrink-0 ${
-        isPortrait ? "w-[170px] md:w-[210px] aspect-[9/19]" : "w-[280px] md:w-[400px] aspect-video"
-      } overflow-hidden border border-midnight-700 bg-midnight-900 group cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-midnight-500`}
-    >
-      {!loaded && (
-        <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] tracking-[0.3em] text-midnight-700">
-          FRAME {pad(i + 1)}
-        </span>
-      )}
-      <Image
-        src={src}
-        alt={`Screenshot ${i + 1}`}
-        fill
-        sizes={isPortrait ? "(min-width: 768px) 210px, 170px" : "(min-width: 768px) 400px, 280px"}
-        onLoad={() => setLoaded(true)}
-        className={`object-cover transition-[opacity,transform] duration-[250ms] group-hover:scale-[1.03] ${loaded ? "opacity-100" : "opacity-0"}`}
-      />
-      <span className="absolute bottom-0 left-0 px-3 py-2 font-mono text-[9px] text-midnight-500 tracking-widest">
-        FRAME {pad(i + 1)}
-      </span>
-    </button>
-  );
+const MAX_PER_SET = 7;
+
+function formatFrameLabel(src: string, index: number): string {
+  const decoded = decodeURIComponent(src);
+  const file = decoded.split("/").pop() ?? "";
+  const stem = file.replace(/\.(png|jpe?g|webp)$/i, "").replace(/\.jpg$/i, "");
+
+  if (!stem || /^screenshot/i.test(stem)) {
+    return `FRAME ${pad(index + 1)}`;
+  }
+
+  const cleaned = stem
+    .replace(/^PAGE-/i, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return `${pad(index + 1)} — ${cleaned.toUpperCase()}`;
 }
 
 function GallerySection({ images, aspect = "video" }: { images: string[]; aspect?: "video" | "portrait" }) {
+  const { theme } = useTheme();
   const ref = useRef<HTMLDivElement>(null);
-  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const inView = useInView(ref, { once: true, margin: "-60px" });
   const [active, setActive] = useState<number | null>(null);
+  const [setIndex, setSetIndex] = useState(0);
+  const [isCompact, setIsCompact] = useState(false);
 
-  const open = useCallback((i: number, el: HTMLButtonElement) => {
+  useEffect(() => {
+    const mq = window.matchMedia?.("(max-width: 767px)");
+    if (!mq) return;
+    const sync = () => setIsCompact(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const totalSets = Math.max(1, Math.ceil(images.length / MAX_PER_SET));
+  const safeSet = Math.min(setIndex, totalSets - 1);
+  const globalOffset = safeSet * MAX_PER_SET;
+  const pageImages = images.slice(globalOffset, globalOffset + MAX_PER_SET);
+  const isPortrait = aspect === "portrait";
+
+  const pageItems: AccordionGalleryItem[] = pageImages.map((src, localIdx) => {
+    const globalIdx = globalOffset + localIdx;
+    return {
+      image: src,
+      label: formatFrameLabel(src, globalIdx),
+      alt: `Screenshot ${globalIdx + 1}`,
+    };
+  });
+
+  const open = useCallback((i: number, el: HTMLElement) => {
     openerRef.current = el;
     setActive(i);
   }, []);
@@ -551,14 +559,38 @@ function GallerySection({ images, aspect = "video" }: { images: string[]; aspect
   const prev = useCallback(() => setActive((p) => (p === null ? null : (p - 1 + images.length) % images.length)), [images.length]);
   const next = useCallback(() => setActive((p) => (p === null ? null : (p + 1) % images.length)), [images.length]);
 
+  const isLight = theme === "light";
+  const accentColor = isLight ? "#4c6620" : "#b7d12e";
+  const overlayColor = isLight ? "#141813" : "#050505";
+  const textColor = isLight ? "#f4f1ea" : "#d9d3c4";
+
   return (
     <>
       <Lightbox images={images} aspect={aspect} activeIndex={active} onClose={close} onPrev={prev} onNext={next} onSelect={setActive} />
       <section className="border-b border-midnight-700">
         <div className="container mx-auto px-6 md:px-12 py-16 md:py-24">
-          <div className="flex items-center gap-4 mb-8">
+          <div className="flex flex-wrap items-center gap-4 mb-8">
             <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-midnight-500">Gallery</span>
             <div className="h-[1px] flex-1 bg-midnight-700" />
+            {totalSets > 1 && (
+              <div className="flex items-center gap-1.5" role="group" aria-label="Screenshot sets">
+                {Array.from({ length: totalSets }).map((_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setSetIndex(i)}
+                    aria-pressed={safeSet === i}
+                    className={`cursor-target font-mono text-[10px] uppercase tracking-[0.2em] px-2.5 py-1 border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-midnight-500 ${
+                      safeSet === i
+                        ? "border-midnight-500 bg-midnight-500/20 text-midnight-500"
+                        : "border-midnight-700 text-midnight-300 hover:border-midnight-500 hover:text-archive-paper"
+                    }`}
+                  >
+                    SET {pad(i + 1)}
+                  </button>
+                ))}
+              </div>
+            )}
             <span className="font-mono text-[10px] text-midnight-300">{pad(images.length)} FRAMES</span>
           </div>
           <motion.div
@@ -566,13 +598,33 @@ function GallerySection({ images, aspect = "video" }: { images: string[]; aspect
             initial={{ opacity: 0, y: 12 }}
             animate={inView ? { opacity: 1, y: 0 } : {}}
             transition={{ duration: 0.5, ease: EASE }}
-            className="gallery-scroll flex gap-4 pb-4"
           >
-            {images.map((src, i) => (
-              <GalleryFrame key={src} src={src} i={i} aspect={aspect} onOpen={open} />
-            ))}
+            <AccordionGallery
+              key={`${safeSet}-${isCompact ? "v" : "h"}`}
+              items={pageItems}
+              defaultIndex={0}
+              orientation={isCompact ? "vertical" : "horizontal"}
+              height={isCompact ? Math.min(620, pageItems.length * 105) : isPortrait ? 540 : 460}
+              expandRatio={isCompact ? 0.48 : isPortrait ? 0.36 : 0.54}
+              imagePosition={isPortrait ? "top" : "center"}
+              gap={10}
+              radius={0}
+              grayscale={true}
+              showLabels={true}
+              parallax={0.5}
+              tilt={isCompact ? 0 : 7}
+              duration={0.6}
+              ease="power3.out"
+              trigger="hover"
+              accentColor={accentColor}
+              overlayColor={overlayColor}
+              textColor={textColor}
+              onItemClick={(localIdx, el) => open(globalOffset + localIdx, el)}
+            />
           </motion.div>
-          <p className="mt-4 font-mono text-[9px] uppercase tracking-[0.2em] text-midnight-300">Click any frame to expand</p>
+          <p className="mt-4 font-mono text-[9px] uppercase tracking-[0.2em] text-midnight-300">
+            Hover or focus a panel to expand · Click active panel for full-screen view
+          </p>
         </div>
       </section>
     </>
@@ -589,8 +641,8 @@ function NextProject({ next }: { next: ProjectDetailProps["next"] }) {
             Next — <span className="text-midnight-500">P{next.index + 1}</span>
           </p>
           <TransitionLink
-            href="/#projects"
-            transition={{ title: "Selected Works", waitForCover: false }}
+            href="/projects"
+            transition={{ title: "Projects", waitForCover: false }}
             className="cursor-target font-mono text-[10px] uppercase tracking-[0.25em] text-midnight-300 hover:text-midnight-500 transition-colors"
           >
             Back to all works
@@ -634,7 +686,7 @@ export function ProjectDetail({ project, index, next }: ProjectDetailProps) {
       <TechStackSection project={project} />
       <LinksSection project={project} />
       {project.detailImages && project.detailImages.length > 0 && (
-        <GallerySection images={project.detailImages} aspect={project.galleryAspect ?? "video"} />
+        <GallerySection key={project.slug} images={project.detailImages} aspect={project.galleryAspect ?? "video"} />
       )}
       <NextProject next={next} />
     </motion.article>

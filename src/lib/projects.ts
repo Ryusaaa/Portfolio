@@ -46,7 +46,7 @@ export const projects: Project[] = [
   {
     slug: "ieum",
     title: "IEUM (이음)",
-    role: "Full-Stack Mobile & Backend Developer",
+    role: "Solo Full-Stack Mobile & Backend Developer",
     year: "2026",
     tags: [
       "Flutter",
@@ -60,11 +60,13 @@ export const projects: Project[] = [
       "pgx",
       "Docker",
       "SSE",
+      "WebSocket",
       "SM-2 SRS",
       "TTS / STT (ko-KR)",
       "JWT & Argon2id",
+      "Back4App & Neon",
     ],
-    description: `Ieum (이음) is a personal, offline-first Korean language learning and TOPIK preparation mobile application built around a Voxel Living Diorama visual identity. I designed and engineered it end-to-end as a focused alternative to generic language apps—uniting a 60-entry Hangul stroke-writing studio and reinforcement drills, core Korean grammar modules, an offline-first SM-2 spaced repetition flashcard system with idempotent sync, an offline study book library, and distraction-free TOPIK I/II (PBT & iBT) exam simulations across Reading, Listening, and Writing. The app also features a real-time AI Tutor streamed over Server-Sent Events (SSE) with a configurable teaching sandbox, Korean voice-over TTS and speech-to-text pronunciation checks, social study feeds, trilingual UI (ID/EN/KO), Light/Dark themes, and a real-time 3D interactive voxel room rendered with flutter_scene and Flutter GPU. On the backend, I built a Go (chi/v5) REST and SSE API backed by PostgreSQL (pgx/v5) with embedded Goose migrations, Argon2id password hashing, and rotating JWT refresh tokens.`,
+    description: `Ieum (이음) is a solo-developed, open-source, offline-first Korean language learning and TOPIK preparation mobile app built around a Voxel Living Diorama visual identity. Created to solve the limited access of many Korean learning apps, it brings multiple study methods into one unified workspace (MIT-licensed open source, except reference book assets sourced from friends and external references). On the Flutter client, I engineered a 60-entry Hangul stroke-writing studio with reinforcement drills, core Korean grammar modules, an offline-first SM-2 spaced repetition flashcard system with idempotent sync, an offline NDJSON study book library with real-time AI translation and ETag differential sync, and distraction-free fullscreen TOPIK I/II (PBT & iBT) exam simulations. It also features a redesigned AI Tutor chatbot streamed over Server-Sent Events (SSE) with topic guardrails, <think> stream sanitization, and a customizable sandbox, Korean TTS/STT pronunciation checks, real-time WebSocket friend circles and study feeds, a Student Passport profile and avatar builder, trilingual UI (ID/EN/KO), instant Light/Dark themes (WCAG AA), and an interactive 3D voxel room rendered with flutter_scene and Flutter GPU. On the backend, I built a Dockerized Go (chi/v5) REST, SSE, and WebSocket (gorilla/websocket) API deployed live on Back4App Containers with Neon serverless PostgreSQL (pgx/v5), embedded Goose migrations (00001–00008), Argon2id password hashing, rotating JWT refresh tokens, and automated GitHub Releases APK builds (v0.3.0).`,
     aestheticImage: "/Image/IEUM-AESTHETIC.png",
     galleryAspect: "portrait",
     detailImages: [

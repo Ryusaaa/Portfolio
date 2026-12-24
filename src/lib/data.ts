@@ -77,7 +77,7 @@ export const PROJECTS_DATA: ProjectItem[] = [
     id: "ieum",
     slug: "ieum",
     title: "Ieum (이음)",
-    description: "Solo-built open-source, offline-first Korean language and TOPIK preparation mobile app styled as a Voxel Living Diorama. Unites Hangul stroke practice, grammar drills, SM-2 SRS flashcards, an offline book library, TOPIK I/II exam simulations, a guardrailed SSE AI Tutor chatbot, real-time WebSocket social feeds, and an interactive 3D voxel room powered by Flutter and a live Go + Neon PostgreSQL backend.",
+    description: "Solo-built open-source, offline-first Korean language and TOPIK preparation mobile app styled as a Voxel Living Diorama. Unites Hangul stroke practice, grammar drills, SM-2 SRS flashcards, an offline book library, TOPIK I/II exam simulations, a guardrailed SSE AI Tutor chatbot with Korean TTS/STT, real-time WebSocket friend approvals and study feeds, persistent auto-login, default Reduce Motion, and an interactive 3D voxel room powered by Flutter and a live Go + Neon PostgreSQL backend.",
     image: "/Image/IEUM-AESTHETIC.png",
     tags: ["Flutter", "Go", "PostgreSQL", "Riverpod", "SSE AI Tutor", "WebSocket", "Offline-First SRS"],
     year: "2026",
